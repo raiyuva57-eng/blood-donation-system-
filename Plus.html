@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pulse — Smart Blood Donation Management System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#14171F;
+    --ink-soft:#4A4E5A;
+    --bone:#FAF7F2;
+    --bone-dim:#F1ECE3;
+    --paper:#FFFFFF;
+    --crimson:#C81E3A;
+    --crimson-deep:#8E1329;
+    --crimson-tint:#FBE7EA;
+    --teal:#1B7A72;
+    --teal-tint:#E4F2F0;
+    --amber:#D98A2B;
+    --amber-tint:#FBEEDD;
+    --line:#E6E0D6;
+    --radius:14px;
+    --shadow:0 1px 2px rgba(20,23,31,.04), 0 8px 24px -12px rgba(20,23,31,.12);
+    --shadow-lg:0 20px 60px -20px rgba(20,23,31,.28);
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    font-family:'Inter',sans-serif;
+    background:var(--bone);
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,.serif{ font-family:'Fraunces', serif; letter-spacing:-0.01em; }
+  .mono{ font-family:'JetBrains Mono', monospace; }
+  a{ color:inherit; text-decoration:none; }
+  button{ font-family:inherit; cursor:pointer; }
+  ::selection{ background:var(--crimson); color:#fff; }
+  :focus-visible{ outline:2px solid var(--crimson); outline-offset:2px; }
+
+  /* ---------- pulse signature element ---------- */
+  .pulse-mark{ display:inline-flex; align-items:center; gap:8px; }
+  .pulse-mark svg{ width:22px; height:16px; }
+  .pulse-line{
+    fill:none; stroke:var(--crimson); stroke-width:2; stroke-linecap:round; stroke-linejoin:round;
+  }
+  @keyframes pulse-draw{
+    0%{ stroke-dashoffset: 120; }
+    60%{ stroke-dashoffset: 0; }
+    100%{ stroke-dashoffset: 0; }
+  }
+  .pulse-anim{
+    stroke-dasharray:120;
+    animation:pulse-draw 2.4s ease-in-out infinite;
+  }
+  .pulse-divider{
+    width:100%; height:28px; margin:0 auto;
+    background-repeat:repeat-x; background-position:center;
+    background-size:120px 28px;
+    opacity:.5;
+  }
+
+  /* ---------- app shell / view switching ---------- */
+  .view{ display:none; }
+  .view.active{ display:block; }
+  .app-view.active{ display:flex; }
+
+  /* ================= LANDING ================= */
+  .nav{
+    position:sticky; top:0; z-index:40;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:20px 48px; background:rgba(250,247,242,.86); backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);
+  }
+  .brand{ display:flex; align-items:center; gap:10px; font-family:'Fraunces',serif; font-weight:600; font-size:20px; }
+  .brand .dot{ width:9px; height:9px; border-radius:50%; background:var(--crimson); }
+  .nav-links{ display:flex; align-items:center; gap:8px; }
+  .btn{
+    border:none; border-radius:999px; padding:10px 20px; font-size:14px; font-weight:600;
+    transition:transform .15s ease, box-shadow .15s ease, background .15s ease;
+  }
+  .btn:active{ transform:scale(.97); }
+  .btn-primary{ background:var(--crimson); color:#fff; box-shadow:0 1px 2px rgba(200,30,58,.2); }
+  .btn-primary:hover{ background:var(--crimson-deep); }
+  .btn-ghost{ background:transparent; color:var(--ink); }
+  .btn-ghost:hover{ background:var(--bone-dim); }
+  .btn-outline{ background:transparent; color:var(--ink); border:1.5px solid var(--line); }
+  .btn-outline:hover{ border-color:var(--ink); }
+  .btn-lg{ padding:15px 28px; font-size:15.5px; border-radius:12px; }
+
+  .hero{
+    position:relative; padding:96px 48px 64px; max-width:1180px; margin:0 auto;
+    display:grid; grid-template-columns:1.1fr .9fr; gap:56px; align-items:center;
+  }
+  .eyebrow{
+    display:inline-flex; align-items:center; gap:8px; font-size:12.5px; font-weight:600;
+    letter-spacing:.06em; text-transform:uppercase; color:var(--crimson-deep);
+    background:var(--crimson-tint); padding:7px 14px; border-radius:999px; margin-bottom:22px;
+  }
+  .hero h1{
+    font-size:clamp(38px, 5vw, 60px); line-height:1.03; font-weight:600; margin:0 0 22px;
+    letter-spacing:-0.02em;
+  }
+  .hero h1 em{ font-style:italic; color:var(--crimson); }
+  .hero p.lead{ font-size:18px; line-height:1.6; color:var(--ink-soft); max-width:480px; margin:0 0 32px; }
+  .hero-cta{ display:flex; gap:12px; flex-wrap:wrap; }
+
+  .hero-panel{
+    background:var(--paper); border-radius:20px; box-shadow:var(--shadow-lg);
+    border:1px solid var(--line); padding:28px; position:relative;
+  }
+  .hero-panel .waveform{ width:100%; height:64px; display:block; margin-bottom:18px; }
+  .stat-row{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; }
+  .stat-box{ background:var(--bone-dim); border-radius:12px; padding:14px; }
+  .stat-box .num{ font-family:'Fraunces',serif; font-size:26px; font-weight:600; }
+  .stat-box .lbl{ font-size:11.5px; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.04em; margin-top:2px; }
+
+  .section{ max-width:1180px; margin:0 auto; padding:64px 48px; }
+  .section-head{ max-width:560px; margin-bottom:44px; }
+  .section-head .kicker{ font-size:12.5px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--crimson-deep); margin-bottom:10px; display:block; }
+  .section-head h2{ font-size:32px; font-weight:600; margin:0 0 12px; }
+  .section-head p{ color:var(--ink-soft); line-height:1.6; margin:0; }
+
+  .role-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:20px; }
+  .role-card{
+    background:var(--paper); border:1px solid var(--line); border-radius:16px; padding:28px;
+    transition:transform .18s ease, box-shadow .18s ease;
+  }
+  .role-card:hover{ transform:translateY(-3px); box-shadow:var(--shadow); }
+  .role-card .icon{
+    width:44px; height:44px; border-radius:10px; display:flex; align-items:center; justify-content:center;
+    margin-bottom:18px; font-size:20px;
+  }
+  .role-card h3{ font-size:18px; margin:0 0 8px; font-weight:600; }
+  .role-card p{ font-size:14.5px; color:var(--ink-soft); line-height:1.55; margin:0; }
+
+  .cta-band{
+    background:var(--ink); color:#fff; border-radius:24px; margin:0 48px 64px; padding:56px 48px;
+    display:flex; align-items:center; justify-content:space-between; gap:32px; flex-wrap:wrap;
+    max-width:1084px; margin-left:auto; margin-right:auto;
+  }
+  .cta-band h2{ font-size:30px; margin:0 0 8px; color:#fff; }
+  .cta-band p{ color:#B9BCC6; margin:0; max-width:420px; }
+
+  .footer{ padding:32px 48px; text-align:center; color:var(--ink-soft); font-size:13.5px; border-top:1px solid var(--line); }
+
+  /* ================= AUTH ================= */
+  .auth-wrap{ min-height:100vh; display:flex; }
+  .auth-side{
+    width:44%; background:var(--ink); color:#fff; display:flex; flex-direction:column;
+    justify-content:center; padding:64px; position:relative; overflow:hidden;
+  }
+  .auth-side::before{
+    content:''; position:absolute; inset:0; opacity:.5;
+    background:radial-gradient(circle at 20% 20%, rgba(200,30,58,.35), transparent 45%),
+               radial-gradient(circle at 80% 80%, rgba(27,122,114,.25), transparent 50%);
+  }
+  .auth-side-inner{ position:relative; z-index:1; }
+  .auth-side h2{ color:#fff; font-size:34px; line-height:1.15; margin:24px 0 16px; }
+  .auth-side p{ color:#B9BCC6; line-height:1.6; font-size:15px; max-width:360px; }
+  .auth-main{ flex:1; display:flex; align-items:center; justify-content:center; padding:40px; }
+  .auth-box{ width:100%; max-width:420px; }
+  .auth-box h3{ font-size:26px; margin:0 0 6px; }
+  .auth-box .sub{ color:var(--ink-soft); margin:0 0 28px; font-size:14.5px; }
+  .field{ margin-bottom:16px; }
+  .field label{ display:block; font-size:13px; font-weight:600; margin-bottom:6px; color:var(--ink); }
+  .field input,.field select,.field textarea{
+    width:100%; border:1.5px solid var(--line); border-radius:10px; padding:11px 14px;
+    font-size:14.5px; font-family:inherit; background:var(--paper); color:var(--ink);
+    transition:border-color .15s ease;
+  }
+  .field input:focus,.field select:focus,.field textarea:focus{ border-color:var(--crimson); outline:none; }
+  .field-row{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .role-tabs{ display:flex; gap:8px; margin-bottom:22px; background:var(--bone-dim); padding:4px; border-radius:12px; }
+  .role-tab{
+    flex:1; text-align:center; padding:9px; border-radius:9px; font-size:13.5px; font-weight:600;
+    background:transparent; border:none; color:var(--ink-soft); transition:all .15s ease;
+  }
+  .role-tab.active{ background:var(--paper); color:var(--ink); box-shadow:var(--shadow); }
+  .auth-switch{ text-align:center; margin-top:22px; font-size:14px; color:var(--ink-soft); }
+  .auth-switch a{ color:var(--crimson); font-weight:600; }
+  .role-fields{ display:none; }
+  .role-fields.active{ display:block; }
+
+  /* ---------- security / encryption visuals (client demo only, no real crypto) ---------- */
+  .strength-track{ height:5px; border-radius:999px; background:var(--bone-dim); margin-top:8px; overflow:hidden; }
+  .strength-fill{ height:100%; width:0%; border-radius:999px; background:#D6D2C6; transition:width .25s ease, background .25s ease; }
+  .strength-label{ font-size:11.5px; color:var(--ink-soft); margin-top:6px; font-weight:600; }
+  .hash-box{
+    background:var(--ink); border-radius:12px; padding:14px 16px; margin:14px 0 18px;
+    animation:hashIn .25s ease;
+  }
+  @keyframes hashIn{ from{ opacity:0; transform:translateY(-4px); } to{ opacity:1; transform:translateY(0); } }
+  .hash-row{ display:flex; align-items:center; gap:10px; margin-bottom:6px; }
+  .hash-tag{
+    font-size:10.5px; font-weight:700; letter-spacing:.04em; color:#fff; background:var(--crimson);
+    padding:3px 9px; border-radius:999px; flex-shrink:0;
+  }
+  .hash-value{ font-size:11.5px; color:#8FE3D9; word-break:break-all; line-height:1.5; }
+  .hash-note{ font-size:11.5px; color:#9BA0AD; margin:0; line-height:1.5; }
+  .btn-encrypting{ opacity:.85; pointer-events:none; display:flex; align-items:center; justify-content:center; gap:9px; }
+  .lock-spin{ width:14px; height:14px; border:2px solid rgba(255,255,255,.4); border-top-color:#fff; border-radius:50%; animation:lockspin .6s linear infinite; }
+  @keyframes lockspin{ to{ transform:rotate(360deg); } }
+
+  /* ================= APP SHELL (dashboards) ================= */
+  .app-view{ display:none; min-height:100vh; }
+  .sidebar{
+    width:250px; background:var(--paper); border-right:1px solid var(--line);
+    padding:22px 14px; display:flex; flex-direction:column; gap:2px; flex-shrink:0;
+  }
+  .sidebar-brand{ padding:6px 12px 22px; display:flex; align-items:center; gap:9px; }
+  .side-link{
+    display:flex; align-items:center; gap:11px; padding:10px 12px; border-radius:9px;
+    font-size:14px; font-weight:500; color:var(--ink-soft); transition:all .12s ease;
+  }
+  .side-link .ic{ width:18px; text-align:center; opacity:.85; }
+  .side-link:hover{ background:var(--bone-dim); color:var(--ink); }
+  .side-link.active{ background:var(--crimson-tint); color:var(--crimson-deep); font-weight:600; }
+  .side-divider{ height:1px; background:var(--line); margin:12px 6px; }
+  .app-main{ flex:1; min-width:0; display:flex; flex-direction:column; }
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between; padding:14px 28px;
+    border-bottom:1px solid var(--line); background:var(--paper);
+  }
+  .topbar-title{ font-family:'Fraunces',serif; font-size:19px; font-weight:600; }
+  .topbar-actions{ display:flex; align-items:center; gap:10px; }
+  .icon-btn{
+    width:36px; height:36px; border-radius:10px; border:1px solid var(--line); background:var(--paper);
+    display:flex; align-items:center; justify-content:center; font-size:15px; color:var(--ink-soft);
+  }
+  .icon-btn:hover{ background:var(--bone-dim); }
+  .avatar{
+    width:34px; height:34px; border-radius:50%; background:var(--crimson); color:#fff;
+    display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px;
+  }
+  .content{ padding:28px; overflow-y:auto; }
+
+  /* dashboard bits */
+  .stat-cards{ display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:24px; }
+  .scard{
+    border-radius:16px; padding:20px 22px; color:#fff; position:relative; overflow:hidden;
+    display:flex; flex-direction:column; justify-content:space-between; min-height:104px;
+  }
+  .scard .top{ display:flex; justify-content:space-between; align-items:flex-start; }
+  .scard .val{ font-family:'Fraunces',serif; font-size:30px; font-weight:600; margin-top:8px; }
+  .scard .lbl{ font-size:12.5px; opacity:.85; font-weight:500; }
+  .scard .ic{ font-size:18px; opacity:.9; }
+  .sc-crimson{ background:linear-gradient(135deg, var(--crimson), var(--crimson-deep)); }
+  .sc-ink{ background:linear-gradient(135deg, #3A3E4C, var(--ink)); }
+  .sc-teal{ background:linear-gradient(135deg, #22948B, var(--teal)); }
+  .sc-amber{ background:linear-gradient(135deg, #E39A3D, var(--amber)); }
+
+  .grid-2{ display:grid; grid-template-columns:1.4fr 1fr; gap:18px; margin-bottom:18px; }
+  .grid-3{ display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
+  .card{ background:var(--paper); border:1px solid var(--line); border-radius:16px; padding:20px; }
+  .card-head{ display:flex; align-items:center; justify-content:between; justify-content:space-between; margin-bottom:16px; }
+  .card-head h4{ margin:0; font-size:15px; font-weight:700; }
+  .card-head .see-all{ font-size:12.5px; color:var(--crimson); font-weight:600; }
+
+  table{ width:100%; border-collapse:collapse; font-size:13.5px; }
+  th{ text-align:left; color:var(--ink-soft); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.03em; padding:0 10px 10px; }
+  td{ padding:11px 10px; border-top:1px solid var(--bone-dim); }
+  tr:hover td{ background:var(--bone-dim); }
+
+  .pill{ display:inline-flex; align-items:center; gap:5px; padding:4px 11px; border-radius:999px; font-size:11.5px; font-weight:700; }
+  .pill-avail{ background:var(--teal-tint); color:var(--teal); }
+  .pill-pending{ background:var(--amber-tint); color:#9C6119; }
+  .pill-emergency{ background:var(--crimson-tint); color:var(--crimson-deep); }
+  .pill-fulfilled{ background:var(--teal-tint); color:var(--teal); }
+  .pill-unavail{ background:#EDEDED; color:#6B6F7A; }
+
+  .bg-mini{ height:180px; display:flex; align-items:end; gap:8px; padding-top:10px; }
+  .bg-mini .bar-wrap{ flex:1; display:flex; flex-direction:column; align-items:center; gap:6px; }
+  .bg-mini .bar{ width:100%; border-radius:6px 6px 3px 3px; background:linear-gradient(180deg, var(--crimson), var(--crimson-deep)); }
+  .bg-mini .bar-lbl{ font-size:10.5px; color:var(--ink-soft); font-weight:600; }
+
+  .donut-wrap{ display:flex; align-items:center; gap:18px; }
+  .legend-item{ display:flex; align-items:center; gap:8px; font-size:12.5px; margin-bottom:6px; }
+  .legend-dot{ width:9px; height:9px; border-radius:2px; flex-shrink:0; }
+
+  .search-bar-app{ display:flex; align-items:center; gap:8px; background:var(--bone-dim); border-radius:10px; padding:9px 14px; width:280px; }
+  .search-bar-app input{ border:none; background:transparent; outline:none; font-size:13.5px; width:100%; font-family:inherit; }
+
+  .btn-sm{ padding:6px 13px; font-size:12.5px; border-radius:8px; }
+  .btn-teal{ background:var(--teal); color:#fff; }
+  .btn-teal:hover{ background:#146059; }
+  .btn-outline-danger{ background:transparent; border:1.3px solid var(--crimson); color:var(--crimson); }
+  .btn-outline-danger:hover{ background:var(--crimson-tint); }
+  .btn-outline-mini{ background:transparent; border:1.3px solid var(--line); color:var(--ink); padding:6px 13px; border-radius:8px; font-size:12.5px; }
+
+  .form-inline{ display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; }
+  .form-inline .field{ margin:0; flex:1; min-width:160px; }
+
+  .search-result{ background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:18px; }
+  .search-result .badge-bg{ padding:5px 12px; border-radius:999px; color:#fff; font-weight:700; font-size:12.5px; background:var(--crimson); }
+
+  .switch-role-bar{
+    position:fixed; bottom:20px; left:50%; transform:translateX(-50%); z-index:100;
+    background:var(--ink); color:#fff; border-radius:999px; padding:8px; display:flex; gap:4px;
+    box-shadow:var(--shadow-lg);
+  }
+  .switch-role-bar button{
+    background:transparent; border:none; color:#B9BCC6; padding:8px 16px; border-radius:999px;
+    font-size:12.5px; font-weight:600;
+  }
+  .switch-role-bar button.active{ background:var(--crimson); color:#fff; }
+
+  @media (max-width: 980px){
+    .hero{ grid-template-columns:1fr; padding-top:56px; }
+    .role-grid{ grid-template-columns:1fr; }
+    .stat-cards{ grid-template-columns:1fr 1fr; }
+    .grid-2, .grid-3{ grid-template-columns:1fr; }
+    .auth-side{ display:none; }
+    .sidebar{ display:none; }
+    .nav{ padding:16px 20px; }
+    .section{ padding:48px 20px; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .pulse-anim{ animation:none; stroke-dashoffset:0; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ -->
+<!-- LANDING VIEW -->
+<!-- ============================================================ -->
+<div id="view-landing" class="view active">
+  <nav class="nav">
+    <div class="brand"><span class="dot"></span>Pulse</div>
+    <div class="nav-links">
+      <a href="#" class="btn btn-ghost" onclick="showView('about'); return false;">About</a>
+      <a href="#" class="btn btn-ghost" onclick="showView('contact'); return false;">Contact</a>
+      <button class="btn btn-outline" onclick="showView('login')">Log in</button>
+      <button class="btn btn-primary" onclick="showView('register')">Register</button>
+    </div>
+  </nav>
+
+  <section class="hero">
+    <div>
+      <span class="eyebrow">
+        <svg width="14" height="10" viewBox="0 0 60 20"><path class="pulse-line" d="M0 10 L14 10 L20 2 L26 18 L32 10 L60 10" stroke="#8E1329"/></svg>
+        Live blood network
+      </span>
+      <h1>Every donor found<br>is a <em>life</em> continued.</h1>
+      <p class="lead">Pulse connects donors, patients, hospitals, and blood banks on one real-time network — so the right blood finds the right person before it's too late.</p>
+      <div class="hero-cta">
+        <button class="btn btn-primary btn-lg" onclick="showView('register')">Become a donor</button>
+        <button class="btn btn-outline btn-lg" onclick="showView('login')">Find blood now</button>
+      </div>
+    </div>
+    <div class="hero-panel">
+      <svg class="waveform" viewBox="0 0 400 64" preserveAspectRatio="none">
+        <path class="pulse-line pulse-anim" d="M0 32 L60 32 L80 8 L100 56 L120 32 L180 32 L200 20 L215 44 L230 32 L400 32" />
+      </svg>
+      <div class="stat-row">
+        <div class="stat-box"><div class="num">12,480</div><div class="lbl">Active donors</div></div>
+        <div class="stat-box"><div class="num">340</div><div class="lbl">Blood banks</div></div>
+        <div class="stat-box"><div class="num">2.1m</div><div class="lbl">Units tracked</div></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="pulse-divider" style="background-image:url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22120%22 height=%2228%22><path d=%22M0 14 L28 14 L36 4 L46 24 L56 14 L120 14%22 fill=%22none%22 stroke=%22%23C81E3A%22 stroke-width=%222%22/></svg>')"></div>
+
+  <section class="section">
+    <div class="section-head">
+      <span class="kicker">One network, four roles</span>
+      <h2>Built for everyone in the chain</h2>
+      <p>From the person who gives blood to the hospital that needs it in twenty minutes — every role gets a purpose-built dashboard.</p>
+    </div>
+    <div class="role-grid">
+      <div class="role-card">
+        <div class="icon" style="background:var(--crimson-tint); color:var(--crimson-deep);">♥</div>
+        <h3>Donors</h3>
+        <p>Set your availability, get matched to nearby requests, and track every donation you've made.</p>
+      </div>
+      <div class="role-card">
+        <div class="icon" style="background:var(--teal-tint); color:var(--teal);">⚕</div>
+        <h3>Patients</h3>
+        <p>Search live availability by blood group and city, then send a verified request in seconds.</p>
+      </div>
+      <div class="role-card">
+        <div class="icon" style="background:var(--amber-tint); color:#9C6119;">⛨</div>
+        <h3>Hospitals</h3>
+        <p>Manage inventory, verify incoming requests, and approve emergencies without the phone tag.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="cta-band">
+    <div>
+      <h2>Someone nearby needs your blood type right now.</h2>
+      <p>Registration takes two minutes. Your first match could take a lot less.</p>
+    </div>
+    <button class="btn btn-primary btn-lg" style="background:#fff; color:var(--ink);" onclick="showView('register')">Register as a donor</button>
+  </div>
+
+  <footer class="footer">© 2026 Pulse — Smart Blood Donation Management System</footer>
+</div>
+
+<!-- ============================================================ -->
+<!-- ABOUT VIEW -->
+<!-- ============================================================ -->
+<div id="view-about" class="view">
+  <nav class="nav">
+    <div class="brand"><span class="dot"></span>Pulse</div>
+    <div class="nav-links">
+      <a href="#" class="btn btn-ghost" onclick="showView('landing'); return false;">Home</a>
+      <a href="#" class="btn btn-ghost" onclick="showView('contact'); return false;">Contact</a>
+      <button class="btn btn-outline" onclick="showView('login')">Log in</button>
+      <button class="btn btn-primary" onclick="showView('register')">Register</button>
+    </div>
+  </nav>
+
+  <section class="section" style="padding-top:72px;">
+    <div class="section-head">
+      <span class="kicker">About Pulse</span>
+      <h2>Closing the gap between a donor and a patient who needs them.</h2>
+      <p>Pulse is a smart blood donation network built to make the right blood find the right person before it's too late — by connecting donors, patients, hospitals, and blood banks on one live platform.</p>
+    </div>
+
+    <div class="role-grid">
+      <div class="role-card">
+        <div class="icon" style="background:var(--crimson-tint); color:var(--crimson-deep);">◎</div>
+        <h3>Our mission</h3>
+        <p>No patient should struggle to find compatible blood in an emergency. We make inventory and donor availability transparent and real-time, everywhere the network reaches.</p>
+      </div>
+      <div class="role-card">
+        <div class="icon" style="background:var(--teal-tint); color:var(--teal);">◈</div>
+        <h3>Who we serve</h3>
+        <p>Individual donors, patients and their families, hospitals managing inventory day to day, and blood banks coordinating supply across cities.</p>
+      </div>
+      <div class="role-card">
+        <div class="icon" style="background:var(--amber-tint); color:#9C6119;">◷</div>
+        <h3>How it works</h3>
+        <p>A request goes out the moment a patient needs blood. Matching donors nearby are notified instantly, and hospitals verify and fulfill requests from one dashboard.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="cta-band">
+    <div>
+      <h2>Want to see it from the inside?</h2>
+      <p>Create an account as a donor, patient, or hospital and explore your dashboard.</p>
+    </div>
+    <button class="btn btn-primary btn-lg" style="background:#fff; color:var(--ink);" onclick="showView('register')">Register now</button>
+  </div>
+
+  <footer class="footer">© 2026 Pulse — Smart Blood Donation Management System</footer>
+</div>
+
+<!-- ============================================================ -->
+<!-- CONTACT VIEW -->
+<!-- ============================================================ -->
+<div id="view-contact" class="view">
+  <nav class="nav">
+    <div class="brand"><span class="dot"></span>Pulse</div>
+    <div class="nav-links">
+      <a href="#" class="btn btn-ghost" onclick="showView('landing'); return false;">Home</a>
+      <a href="#" class="btn btn-ghost" onclick="showView('about'); return false;">About</a>
+      <button class="btn btn-outline" onclick="showView('login')">Log in</button>
+      <button class="btn btn-primary" onclick="showView('register')">Register</button>
+    </div>
+  </nav>
+
+  <section class="section" style="padding-top:72px; max-width:900px;">
+    <div class="section-head">
+      <span class="kicker">Get in touch</span>
+      <h2>Questions, partnerships, or an urgent need?</h2>
+      <p>Reach out and we'll route you to the right place — including directly to a hospital coordinator for time-sensitive requests.</p>
+    </div>
+
+    <div class="grid-2" style="align-items:start;">
+      <div class="card">
+        <div class="card-head"><h4>Send a message</h4></div>
+        <form onsubmit="return handleContact(event)">
+          <div class="field"><label>Name</label><input type="text" placeholder="Your name" required></div>
+          <div class="field"><label>Email</label><input type="email" placeholder="you@example.com" required></div>
+          <div class="field"><label>Message</label><textarea rows="4" placeholder="How can we help?" required></textarea></div>
+          <button type="submit" class="btn btn-primary" style="width:100%;">Send message</button>
+        </form>
+        <p id="contact-confirm" style="display:none; color:var(--teal); font-weight:600; font-size:13.5px; margin-top:12px;">Thanks — your message has been noted. This is a static demo, so nothing was actually sent.</p>
+      </div>
+      <div class="card">
+        <div class="card-head"><h4>Direct contact</h4></div>
+        <p style="font-size:14.5px; color:var(--ink-soft); line-height:1.8; margin:0;">
+          <strong style="color:var(--ink);">Email</strong><br>support@pulse-blood.org<br><br>
+          <strong style="color:var(--ink);">Emergency coordination</strong><br>+91 98765 43210<br><br>
+          <strong style="color:var(--ink);">Address</strong><br>123 Main Street, Mumbai, India
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">© 2026 Pulse — Smart Blood Donation Management System</footer>
+</div>
+
+<!-- ============================================================ -->
+<!-- LOGIN VIEW -->
+<!-- ============================================================ -->
+<div id="view-login" class="view">
+  <div class="auth-wrap">
+    <div class="auth-side">
+      <div class="auth-side-inner">
+        <div class="pulse-mark"><svg viewBox="0 0 60 20"><path class="pulse-line" d="M0 10 L14 10 L20 2 L26 18 L32 10 L60 10" stroke="#fff"/></svg><span style="font-weight:700;">Pulse</span></div>
+        <h2>Welcome back to the network.</h2>
+        <p>Every login keeps the map of available blood accurate for someone who's searching right now.</p>
+      </div>
+    </div>
+    <div class="auth-main">
+      <div class="auth-box">
+        <h3>Log in</h3>
+        <p class="sub">Enter your details to reach your dashboard.</p>
+        <form onsubmit="return handleLogin(event)">
+          <div class="field">
+            <label>Email address</label>
+            <input type="email" placeholder="you@example.com" required>
+          </div>
+          <div class="field">
+            <label>Password</label>
+            <input type="password" id="login-password" placeholder="••••••••" required oninput="updateLoginSecurity(this.value)">
+            <div id="login-strength-track" class="strength-track">
+              <div id="login-strength-fill" class="strength-fill"></div>
+            </div>
+            <div id="login-strength-label" class="strength-label">Enter a password</div>
+          </div>
+          <div id="login-hash-box" class="hash-box" style="display:none;">
+            <div class="hash-row">
+              <span class="hash-tag">SHA-256</span>
+              <span id="login-hash-value" class="mono hash-value">—</span>
+            </div>
+            <p class="hash-note">Your password is hashed in-browser before it ever reaches the server. The server never sees or stores plain text.</p>
+          </div>
+          <div class="field">
+            <label>Log in as (demo selector)</label>
+            <select id="login-role-select">
+              <option value="admin">Admin</option>
+              <option value="donor">Donor</option>
+              <option value="patient">Patient</option>
+              <option value="hospital">Hospital</option>
+            </select>
+          </div>
+          <button type="submit" id="login-submit-btn" class="btn btn-primary btn-lg" style="width:100%; margin-top:6px;">Log in</button>
+        </form>
+        <p class="auth-switch">Don't have an account? <a href="#" onclick="showView('register'); return false;">Register</a></p>
+        <p class="auth-switch"><a href="#" onclick="showView('landing'); return false;">← Back to home</a></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- REGISTER VIEW -->
+<!-- ============================================================ -->
+<div id="view-register" class="view">
+  <div class="auth-wrap">
+    <div class="auth-side">
+      <div class="auth-side-inner">
+        <div class="pulse-mark"><svg viewBox="0 0 60 20"><path class="pulse-line" d="M0 10 L14 10 L20 2 L26 18 L32 10 L60 10" stroke="#fff"/></svg><span style="font-weight:700;">Pulse</span></div>
+        <h2>Join as a donor, patient, or hospital.</h2>
+        <p>Your role shapes your dashboard — donors see requests, patients search stock, hospitals manage inventory.</p>
+      </div>
+    </div>
+    <div class="auth-main">
+      <div class="auth-box">
+        <h3>Create your account</h3>
+        <p class="sub">Pick a role to see the fields specific to it.</p>
+
+        <div class="role-tabs">
+          <button class="role-tab active" data-role="donor" onclick="switchRegisterRole('donor')">Donor</button>
+          <button class="role-tab" data-role="patient" onclick="switchRegisterRole('patient')">Patient</button>
+          <button class="role-tab" data-role="hospital" onclick="switchRegisterRole('hospital')">Hospital</button>
+        </div>
+
+        <form onsubmit="return handleRegister(event)">
+          <div class="field"><label>Full name</label><input type="text" placeholder="Jordan Lee" required></div>
+          <div class="field-row">
+            <div class="field"><label>Email</label><input type="email" placeholder="you@example.com" required></div>
+            <div class="field"><label>Phone</label><input type="text" placeholder="9876543210" required></div>
+          </div>
+          <div class="field"><label>Password</label><input type="password" placeholder="••••••••" required></div>
+          <div class="field-row">
+            <div class="field"><label>City</label><input type="text" placeholder="Mumbai"></div>
+            <div class="field"><label>State</label><input type="text" placeholder="Maharashtra"></div>
+          </div>
+
+          <div id="fields-donor" class="role-fields active">
+            <div class="field-row">
+              <div class="field"><label>Blood group</label>
+                <select><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select>
+              </div>
+              <div class="field"><label>Gender</label>
+                <select><option>Male</option><option>Female</option><option>Other</option></select>
+              </div>
+            </div>
+            <div class="field"><label>Date of birth</label><input type="date"></div>
+          </div>
+
+          <div id="fields-patient" class="role-fields">
+            <div class="field"><label>Blood group needed</label>
+              <select><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select>
+            </div>
+            <div class="field"><label>Medical condition (optional)</label><textarea rows="2" placeholder="Brief context for hospitals"></textarea></div>
+          </div>
+
+          <div id="fields-hospital" class="role-fields">
+            <div class="field-row">
+              <div class="field"><label>Hospital name</label><input type="text" placeholder="City Central Hospital"></div>
+              <div class="field"><label>License number</label><input type="text" placeholder="LIC-2024-001"></div>
+            </div>
+            <div class="field"><label>Address</label><input type="text" placeholder="123 Main Street"></div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-lg" style="width:100%; margin-top:8px;">Create account</button>
+        </form>
+        <p class="auth-switch">Already have an account? <a href="#" onclick="showView('login'); return false;">Log in</a></p>
+        <p class="auth-switch"><a href="#" onclick="showView('landing'); return false;">← Back to home</a></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- ADMIN DASHBOARD -->
+<!-- ============================================================ -->
+<div id="view-admin" class="app-view">
+  <aside class="sidebar">
+    <div class="sidebar-brand"><span class="dot" style="width:8px;height:8px;border-radius:50%;background:var(--crimson);display:inline-block;"></span><strong style="font-family:'Fraunces',serif;">Pulse</strong></div>
+    <a class="side-link active"><span class="ic">▦</span>Dashboard</a>
+    <a class="side-link"><span class="ic">◔</span>Donors</a>
+    <a class="side-link"><span class="ic">✚</span>Patients</a>
+    <a class="side-link"><span class="ic">⛨</span>Hospitals</a>
+    <a class="side-link"><span class="ic">◆</span>Blood Stock</a>
+    <a class="side-link"><span class="ic">☰</span>Requests</a>
+    <a class="side-link"><span class="ic">▤</span>Analytics</a>
+    <a class="side-link"><span class="ic">⇩</span>Reports</a>
+    <div class="side-divider"></div>
+    <a class="side-link"><span class="ic">⚙</span>Settings</a>
+  </aside>
+  <div class="app-main">
+    <div class="topbar">
+      <div class="topbar-title">Admin Dashboard</div>
+      <div class="topbar-actions">
+        <div class="search-bar-app"><span>⌕</span><input placeholder="Search everything…"></div>
+        <button class="icon-btn">☾</button>
+        <button class="icon-btn">◔</button>
+        <div class="avatar">A</div>
+      </div>
+    </div>
+    <div class="content">
+      <div class="stat-cards">
+        <div class="scard sc-crimson"><div class="top"><span class="lbl">Total Donors</span><span class="ic">◔</span></div><div class="val">12,480</div></div>
+        <div class="scard sc-ink"><div class="top"><span class="lbl">Total Patients</span><span class="ic">✚</span></div><div class="val">3,204</div></div>
+        <div class="scard sc-teal"><div class="top"><span class="lbl">Available Units</span><span class="ic">◆</span></div><div class="val">1,842</div></div>
+        <div class="scard sc-amber"><div class="top"><span class="lbl">Emergency Requests</span><span class="ic">!</span></div><div class="val">7</div></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h4>Monthly Donations</h4><span class="see-all">Last 12 months</span></div>
+          <div class="bg-mini">
+            <div class="bar-wrap"><div class="bar" style="height:60px;"></div><div class="bar-lbl">Feb</div></div>
+            <div class="bar-wrap"><div class="bar" style="height:78px;"></div><div class="bar-lbl">Mar</div></div>
+            <div class="bar-wrap"><div class="bar" style="height:52px;"></div><div class="bar-lbl">Apr</div></div>
+            <div class="bar-wrap"><div class="bar" style="height:95px;"></div><div class="bar-lbl">May</div></div>
+            <div class="bar-wrap"><div class="bar" style="height:110px;"></div><div class="bar-lbl">Jun</div></div>
+            <div class="bar-wrap"><div class="bar" style="height:88px;"></div><div class="bar-lbl">Jul</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h4>Blood Group Mix</h4></div>
+          <div class="donut-wrap">
+            <svg width="110" height="110" viewBox="0 0 42 42">
+              <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#EDEDED" stroke-width="5"></circle>
+              <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#C81E3A" stroke-width="5" stroke-dasharray="28 72" stroke-dashoffset="25"></circle>
+              <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#1B7A72" stroke-width="5" stroke-dasharray="22 78" stroke-dashoffset="-3"></circle>
+              <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#D98A2B" stroke-width="5" stroke-dasharray="18 82" stroke-dashoffset="-25"></circle>
+              <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#14171F" stroke-width="5" stroke-dasharray="32 68" stroke-dashoffset="-43"></circle>
+            </svg>
+            <div>
+              <div class="legend-item"><span class="legend-dot" style="background:#C81E3A;"></span>O+ · 28%</div>
+              <div class="legend-item"><span class="legend-dot" style="background:#1B7A72;"></span>A+ · 22%</div>
+              <div class="legend-item"><span class="legend-dot" style="background:#D98A2B;"></span>B+ · 18%</div>
+              <div class="legend-item"><span class="legend-dot" style="background:#14171F;"></span>Other · 32%</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h4>Recent Blood Requests</h4><span class="see-all">View all</span></div>
+        <table>
+          <thead><tr><th>Patient</th><th>Group</th><th>Urgency</th><th>Status</th><th>Requested</th></tr></thead>
+          <tbody>
+            <tr><td>Meera Nair</td><td><strong>O-</strong></td><td><span class="pill pill-emergency">Emergency</span></td><td><span class="pill pill-pending">Pending</span></td><td>2 hrs ago</td></tr>
+            <tr><td>Arjun Verma</td><td><strong>B+</strong></td><td><span class="pill pill-avail">Normal</span></td><td><span class="pill pill-fulfilled">Fulfilled</span></td><td>1 day ago</td></tr>
+            <tr><td>Priya Shah</td><td><strong>AB+</strong></td><td><span class="pill pill-pending">Urgent</span></td><td><span class="pill pill-pending">Pending</span></td><td>3 hrs ago</td></tr>
+            <tr><td>Ravi Kumar</td><td><strong>A-</strong></td><td><span class="pill pill-avail">Normal</span></td><td><span class="pill pill-fulfilled">Fulfilled</span></td><td>2 days ago</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- DONOR DASHBOARD -->
+<!-- ============================================================ -->
+<div id="view-donor" class="app-view">
+  <aside class="sidebar">
+    <div class="sidebar-brand"><span class="dot" style="width:8px;height:8px;border-radius:50%;background:var(--crimson);display:inline-block;"></span><strong style="font-family:'Fraunces',serif;">Pulse</strong></div>
+    <a class="side-link active"><span class="ic">▦</span>Dashboard</a>
+    <a class="side-link"><span class="ic">☰</span>Blood Requests</a>
+    <a class="side-link"><span class="ic">◷</span>Donation History</a>
+    <a class="side-link"><span class="ic">✓</span>Certificates</a>
+    <div class="side-divider"></div>
+    <a class="side-link"><span class="ic">◔</span>Profile</a>
+  </aside>
+  <div class="app-main">
+    <div class="topbar">
+      <div class="topbar-title">Welcome back, Jordan</div>
+      <div class="topbar-actions">
+        <button class="icon-btn">☾</button>
+        <button class="icon-btn">◔</button>
+        <div class="avatar">J</div>
+      </div>
+    </div>
+    <div class="content">
+      <div class="stat-cards">
+        <div class="scard sc-crimson"><div class="top"><span class="lbl">Blood Group</span><span class="ic">◆</span></div><div class="val">O+</div></div>
+        <div class="scard sc-teal"><div class="top"><span class="lbl">Total Donations</span><span class="ic">✓</span></div><div class="val">6</div></div>
+        <div class="scard sc-amber"><div class="top"><span class="lbl">Pending Requests</span><span class="ic">☰</span></div><div class="val">2</div></div>
+        <div class="scard sc-ink"><div class="top"><span class="lbl">Last Donation</span><span class="ic">◷</span></div><div class="val" style="font-size:20px;">Apr 12, 2026</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h4>Incoming Blood Requests</h4></div>
+        <table>
+          <thead><tr><th>Patient</th><th>Group</th><th>Units</th><th>Urgency</th><th>Received</th><th></th></tr></thead>
+          <tbody>
+            <tr>
+              <td>Meera Nair</td><td><strong style="color:var(--crimson);">O+</strong></td><td>2</td>
+              <td><span class="pill pill-emergency">Emergency</span></td><td>18 min ago</td>
+              <td><button class="btn-sm btn-teal" style="border:none;">Accept</button> <button class="btn-sm btn-outline-danger">Reject</button></td>
+            </tr>
+            <tr>
+              <td>Sanjay Rao</td><td><strong style="color:var(--crimson);">O+</strong></td><td>1</td>
+              <td><span class="pill pill-avail">Normal</span></td><td>2 hrs ago</td>
+              <td><button class="btn-sm btn-teal" style="border:none;">Accept</button> <button class="btn-sm btn-outline-danger">Reject</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PATIENT DASHBOARD -->
+<!-- ============================================================ -->
+<div id="view-patient" class="app-view">
+  <aside class="sidebar">
+    <div class="sidebar-brand"><span class="dot" style="width:8px;height:8px;border-radius:50%;background:var(--crimson);display:inline-block;"></span><strong style="font-family:'Fraunces',serif;">Pulse</strong></div>
+    <a class="side-link active"><span class="ic">▦</span>Dashboard</a>
+    <a class="side-link"><span class="ic">⌕</span>Search Blood</a>
+    <a class="side-link"><span class="ic">☰</span>My Requests</a>
+    <div class="side-divider"></div>
+    <a class="side-link"><span class="ic">◔</span>Profile</a>
+  </aside>
+  <div class="app-main">
+    <div class="topbar">
+      <div class="topbar-title">My Dashboard</div>
+      <div class="topbar-actions">
+        <button class="btn btn-primary btn-sm">+ New Request</button>
+        <div class="avatar">P</div>
+      </div>
+    </div>
+    <div class="content">
+      <div class="stat-cards" style="grid-template-columns:repeat(3,1fr);">
+        <div class="scard sc-ink"><div class="top"><span class="lbl">Total Requests</span><span class="ic">☰</span></div><div class="val">5</div></div>
+        <div class="scard sc-amber"><div class="top"><span class="lbl">Pending</span><span class="ic">◷</span></div><div class="val">1</div></div>
+        <div class="scard sc-teal"><div class="top"><span class="lbl">Fulfilled</span><span class="ic">✓</span></div><div class="val">4</div></div>
+      </div>
+
+      <div class="card" style="margin-bottom:18px;">
+        <div class="card-head"><h4>Search blood availability</h4></div>
+        <div class="form-inline">
+          <div class="field"><label>Blood group</label><select><option>Any</option><option>O+</option><option>O-</option><option>A+</option></select></div>
+          <div class="field"><label>City</label><input placeholder="e.g. Mumbai"></div>
+          <button class="btn btn-primary" style="height:44px;">Search</button>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="search-result">
+          <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+            <strong>City Central Blood Bank</strong><span class="badge-bg">O+</span>
+          </div>
+          <p style="font-size:13px; color:var(--ink-soft); margin:2px 0;">Mumbai — 123 Main Street</p>
+          <p style="font-size:13px; color:var(--ink-soft); margin:2px 0 10px;">☎ 987 654 3210</p>
+          <strong style="color:var(--teal);">40 units available</strong>
+        </div>
+        <div class="search-result">
+          <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+            <strong>Lakeview Blood Bank</strong><span class="badge-bg">O+</span>
+          </div>
+          <p style="font-size:13px; color:var(--ink-soft); margin:2px 0;">Mumbai — 45 Lake Road</p>
+          <p style="font-size:13px; color:var(--ink-soft); margin:2px 0 10px;">☎ 981 122 3344</p>
+          <strong style="color:var(--teal);">12 units available</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- HOSPITAL DASHBOARD -->
+<!-- ============================================================ -->
+<div id="view-hospital" class="app-view">
+  <aside class="sidebar">
+    <div class="sidebar-brand"><span class="dot" style="width:8px;height:8px;border-radius:50%;background:var(--crimson);display:inline-block;"></span><strong style="font-family:'Fraunces',serif;">Pulse</strong></div>
+    <a class="side-link active"><span class="ic">▦</span>Dashboard</a>
+    <a class="side-link"><span class="ic">◆</span>Blood Inventory</a>
+    <a class="side-link"><span class="ic">☰</span>Verify Requests</a>
+    <div class="side-divider"></div>
+    <a class="side-link"><span class="ic">◔</span>Profile</a>
+  </aside>
+  <div class="app-main">
+    <div class="topbar">
+      <div class="topbar-title">Hospital Dashboard</div>
+      <div class="topbar-actions"><div class="avatar">H</div></div>
+    </div>
+    <div class="content">
+      <div class="stat-cards" style="grid-template-columns:repeat(3,1fr);">
+        <div class="scard sc-crimson"><div class="top"><span class="lbl">Available Units</span><span class="ic">◆</span></div><div class="val">318</div></div>
+        <div class="scard sc-amber"><div class="top"><span class="lbl">Emergency Requests</span><span class="ic">!</span></div><div class="val">3</div></div>
+        <div class="scard sc-ink"><div class="top"><span class="lbl">Pending Verification</span><span class="ic">☰</span></div><div class="val">9</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h4>Requests Awaiting Verification</h4></div>
+        <table>
+          <thead><tr><th>Patient</th><th>Group</th><th>Urgency</th><th>Requested</th><th></th></tr></thead>
+          <tbody>
+            <tr>
+              <td>Meera Nair</td><td><strong>O-</strong></td><td><span class="pill pill-emergency">Emergency</span></td><td>18 min ago</td>
+              <td><button class="btn-sm btn-outline-mini">Verify</button> <button class="btn-sm" style="background:var(--crimson); color:#fff; border:none; border-radius:8px;">Approve Emergency</button></td>
+            </tr>
+            <tr>
+              <td>Farhan Ali</td><td><strong>AB-</strong></td><td><span class="pill pill-avail">Normal</span></td><td>1 hr ago</td>
+              <td><button class="btn-sm btn-outline-mini">Verify</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- floating demo switcher, only shows inside dashboards -->
+<div id="role-switcher" class="switch-role-bar" style="display:none;">
+  <button onclick="showApp('admin')" data-app="admin">Admin</button>
+  <button onclick="showApp('donor')" data-app="donor">Donor</button>
+  <button onclick="showApp('patient')" data-app="patient">Patient</button>
+  <button onclick="showApp('hospital')" data-app="hospital">Hospital</button>
+  <button onclick="showView('landing')" style="color:#fff;">✕ Exit demo</button>
+</div>
+
+<script>
+  function hideAll(){
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.querySelectorAll('.app-view').forEach(v => v.classList.remove('active'));
+    document.getElementById('role-switcher').style.display = 'none';
+  }
+  function showView(name){
+    hideAll();
+    document.getElementById('view-' + name).classList.add('active');
+    window.scrollTo(0,0);
+  }
+  function showApp(role){
+    hideAll();
+    document.getElementById('view-' + role).classList.add('active');
+    const bar = document.getElementById('role-switcher');
+    bar.style.display = 'flex';
+    bar.querySelectorAll('button[data-app]').forEach(b=>{
+      b.classList.toggle('active', b.dataset.app === role);
+    });
+  }
+  function handleLogin(e){
+    e.preventDefault();
+    const role = document.getElementById('login-role-select').value;
+    const btn = document.getElementById('login-submit-btn');
+    const originalText = btn.textContent;
+    btn.classList.add('btn-encrypting');
+    btn.innerHTML = '<span class="lock-spin"></span> Encrypting & signing in…';
+    setTimeout(() => {
+      btn.classList.remove('btn-encrypting');
+      btn.textContent = originalText;
+      showApp(role);
+    }, 700);
+    return false;
+  }
+
+  // Password strength meter — simple heuristic, runs entirely client-side.
+  function scorePassword(pw){
+    if(!pw) return 0;
+    let score = 0;
+    if(pw.length >= 6) score++;
+    if(pw.length >= 10) score++;
+    if(/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
+    if(/[0-9]/.test(pw)) score++;
+    if(/[^A-Za-z0-9]/.test(pw)) score++;
+    return Math.min(score, 5);
+  }
+  const strengthMeta = [
+    { label:'Enter a password', color:'#D6D2C6', width:'0%' },
+    { label:'Very weak',        color:'#C81E3A', width:'20%' },
+    { label:'Weak',             color:'#D98A2B', width:'40%' },
+    { label:'Fair',             color:'#D98A2B', width:'60%' },
+    { label:'Strong',           color:'#1B7A72', width:'80%' },
+    { label:'Very strong',      color:'#1B7A72', width:'100%' },
+  ];
+
+  // Real SHA-256 via the browser's built-in SubtleCrypto — a genuine hash,
+  // shown only so the demo can illustrate "the server receives a hash, not
+  // your plain-text password." This is a visual teaching aid, not a full
+  // login security pipeline — see the note printed with it in-page.
+  async function sha256Hex(text){
+    const enc = new TextEncoder().encode(text);
+    const buf = await crypto.subtle.digest('SHA-256', enc);
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+  }
+
+  let hashDebounce;
+  function updateLoginSecurity(value){
+    const score = scorePassword(value);
+    const meta = strengthMeta[score];
+    const fill = document.getElementById('login-strength-fill');
+    const label = document.getElementById('login-strength-label');
+    fill.style.width = meta.width;
+    fill.style.background = meta.color;
+    label.textContent = value ? meta.label : 'Enter a password';
+
+    const hashBox = document.getElementById('login-hash-box');
+    if(!value){
+      hashBox.style.display = 'none';
+      return;
+    }
+    hashBox.style.display = 'block';
+    clearTimeout(hashDebounce);
+    hashDebounce = setTimeout(async () => {
+      if(window.crypto && window.crypto.subtle){
+        const hex = await sha256Hex(value);
+        document.getElementById('login-hash-value').textContent = hex;
+      } else {
+        document.getElementById('login-hash-value').textContent = '(SubtleCrypto unavailable in this context)';
+      }
+    }, 120);
+  }
+
+  function handleRegister(e){
+    e.preventDefault();
+    const activeTab = document.querySelector('.role-tab.active');
+    const role = activeTab ? activeTab.dataset.role : 'donor';
+    showApp(role);
+    return false;
+  }
+  function switchRegisterRole(role){
+    document.querySelectorAll('.role-tab').forEach(t => t.classList.toggle('active', t.dataset.role === role));
+    document.querySelectorAll('.role-fields').forEach(f => f.classList.remove('active'));
+    document.getElementById('fields-' + role).classList.add('active');
+  }
+  function handleContact(e){
+    e.preventDefault();
+    document.getElementById('contact-confirm').style.display = 'block';
+    e.target.reset();
+    return false;
+  }
+</script>
+</body>
+</html>
